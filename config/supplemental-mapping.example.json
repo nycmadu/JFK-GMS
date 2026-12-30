@@ -1,0 +1,17 @@
+{
+  "items": "data.flights",
+  "fields": {
+    "id": "flight_id",
+    "callsign": "ident",
+    "origin": "from.icao",
+    "destination": "to.icao",
+    "registration": "tail",
+    "aircraft_type": "equipment",
+    "gate": "stand.name",
+    "terminal": "stand.terminal",
+    "sched_gate": "times.scheduled",
+    "est_gate": "times.estimated",
+    "act_gate": "times.actual",
+    "updated_at": "modified"
+  }
+}

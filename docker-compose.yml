@@ -1,0 +1,49 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: gms
+      POSTGRES_DB: gms
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gms -d gms -h 127.0.0.1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://gms:${POSTGRES_PASSWORD}@db:5432/gms
+    volumes: ["./config:/config:ro"]
+    depends_on:
+      db: { condition: service_healthy }
+    stop_grace_period: 20s
+    logging: &logs
+      options: { max-size: 10m, max-file: "3" }
+
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    # Loopback by default: reach it through Cloudflare Tunnel or an SSH tunnel, not an open port.
+    ports: ["${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:80"]
+    depends_on:
+      backend: { condition: service_healthy }
+    logging: *logs
+
+  # docker compose --profile tunnel up -d
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: [tunnel]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on: [web]
+
+volumes:
+  db:
